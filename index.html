@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Guest Registration / 宿泊者名簿</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4efe6;color:#1d1b18;font:17px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP","Noto Sans KR","Noto Sans SC",sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 48px}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.langs button{min-height:44px;padding:0 16px;border:2px solid #1d6b73;background:#fff;color:#1d6b73;border-radius:99px;font:inherit;font-size:15px;cursor:pointer}
+.langs button[aria-pressed=true]{background:#1d6b73;color:#fff}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+header p{margin:0 0 20px}
+.card{background:#fff;border-radius:12px;padding:20px;margin-bottom:16px}
+label{display:block;margin:0 0 16px}
+label>span,legend{display:block;font-weight:700;margin-bottom:6px}
+input,select{width:100%;min-height:48px;padding:10px 12px;border:2px solid #b9b1a2;border-radius:8px;font:inherit;font-size:17px;background:#fff;color:inherit}
+input:focus,select:focus,button:focus-visible{outline:3px solid #1d6b73;outline-offset:2px}
+small{display:block;color:#5f584c;font-size:14px;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g{border-top:3px solid #1d6b73;padding-top:16px;margin-top:8px}
+.g h2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:20px;margin:0 0 12px}
+fieldset{border:0;padding:0;margin:0 0 16px}
+.r{display:inline-flex;align-items:center;gap:8px;margin:0 20px 0 0;min-height:44px}
+.r input{width:22px;min-height:22px;height:22px}
+.chk{display:flex;gap:12px;align-items:flex-start;background:#f4efe6;padding:14px;border-radius:8px}
+.chk input{width:24px;min-height:24px;height:24px;flex:none;margin-top:3px}
+.prev{max-width:100%;max-height:220px;border-radius:8px;margin:-6px 0 16px;display:block}
+.sub{min-height:44px;padding:0 16px;border:2px solid #1d6b73;background:#fff;color:#1d6b73;border-radius:8px;font:inherit;font-size:16px;cursor:pointer}
+.wide{width:100%}
+#add{margin:4px 0 20px}
+.top{margin:0 0 20px;font-weight:700}
+.main{width:100%;min-height:56px;border:0;border-radius:10px;background:#d23a1f;color:#fff;font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+.main:disabled{opacity:.6}
+.msg{color:#c0261b;font-weight:700;min-height:1em}
+.link{background:none;border:0;color:#1d6b73;text-decoration:underline;font:inherit;padding:12px 0;min-height:44px;cursor:pointer}
+.state h2{font-size:22px;margin:0 0 8px}
+.pass{font:700 clamp(40px,12vw,56px)/1.1 ui-monospace,Menlo,monospace;letter-spacing:.08em;background:#f4efe6;border-radius:10px;padding:16px;text-align:center;margin:12px 0}
+.valid{font-weight:700;text-align:center;margin:0 0 16px}
+.guide{white-space:pre-wrap;overflow-wrap:anywhere;border-top:2px solid #e6dfd2;padding-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="langs" id="langs"></div>
+  <h1 data-t="title"></h1>
+  <p data-t="intro"></p>
+</header>
+
+<p class="card" id="loading" data-t="loading"></p>
+
+<section class="card state" id="fail" hidden>
+  <p data-t="net"></p>
+  <button type="button" class="main" id="retry" data-t="retry"></button>
+</section>
+
+<form class="card" id="f" novalidate hidden>
+  <button type="button" class="sub wide top" data-go="look" data-t="already"></button>
+  <label><span data-t="code"></span><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"><small data-t="codeHelp"></small></label>
+  <div class="two">
+    <label><span data-t="checkin"></span><input type="date" id="checkin"></label>
+    <label><span data-t="checkout"></span><input type="date" id="checkout"></label>
+  </div>
+  <div id="guests"></div>
+  <button type="button" id="add" class="sub wide" data-t="add"></button>
+  <label class="chk"><input type="checkbox" id="agree"><span data-t="consent"></span></label>
+  <p class="msg" id="msg" role="alert"></p>
+  <button type="submit" id="send" class="main" data-t="submit"></button>
+</form>
+
+<section class="card state" id="pending" hidden>
+  <h2 data-t="pendingT"></h2>
+  <p data-t="pendingB"></p>
+  <button type="button" class="main" id="recheck" data-t="recheck"></button>
+  <p class="msg" id="msg2" role="alert"></p>
+</section>
+
+<section class="card state" id="okv" hidden>
+  <h2 data-t="okT"></h2>
+  <p data-t="passLabel"></p>
+  <div class="pass" id="pass"></div>
+  <p class="valid" id="valid"></p>
+  <div class="guide" id="guide"></div>
+</section>
+
+<section class="card state" id="ended" hidden>
+  <h2 data-t="endedT"></h2>
+  <p data-t="endedB"></p>
+</section>
+
+<form class="card" id="look" novalidate hidden>
+  <h2 data-t="lookT"></h2>
+  <label><span data-t="code"></span><input id="lcode" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <label><span data-t="leadName"></span><input id="lname" autocomplete="off"></label>
+  <p class="msg" id="msg3" role="alert"></p>
+  <button type="submit" class="main" id="lsend" data-t="lookBtn"></button>
+  <button type="button" class="link" data-go="f" data-t="back"></button>
+</form>
+</main>
+
+<template id="tpl">
+  <section class="g">
+    <h2><span class="gt"></span><button type="button" class="rm sub" data-t="remove"></button></h2>
+    <label><span data-t="name"></span><input name="name" autocomplete="off"></label>
+    <label><span data-t="address"></span><input name="address" autocomplete="off"></label>
+    <label><span data-t="occupation"></span><input name="occupation" autocomplete="off"></label>
+    <fieldset>
+      <legend data-t="nationality"></legend>
+      <label class="r"><input type="radio" value="jp" checked><span data-t="japan"></span></label>
+      <label class="r"><input type="radio" value="other"><span data-t="other"></span></label>
+    </fieldset>
+    <div class="jp"><label><span data-t="idType"></span><select name="idType"></select></label></div>
+    <div class="ot" hidden>
+      <label><span data-t="country"></span><input name="country" autocomplete="off"></label>
+      <label><span data-t="passportNo"></span><input name="passportNo" autocomplete="off" autocapitalize="characters"></label>
+    </div>
+    <label><span data-t="idPhoto"></span><input type="file" name="photo" accept="image/*"><small class="hint"></small></label>
+    <img class="prev" hidden alt="">
+  </section>
+</template>
+
+<script>
+{
+const T = {
+  ja: {
+    title: '宿泊者名簿のご登録',
+    intro: '法律（住宅宿泊事業法）により、宿泊される方全員の登録をお願いしています。登録内容を確認したあと、このページで入室方法（ドアの暗証番号）をお知らせします。',
+    loading: '読み込み中です…', net: '通信できませんでした。電波の良いところで、もう一度お試しください。', retry: 'もう一度試す',
+    code: 'Airbnbの予約コード', codeHelp: 'HMから始まる英数字です（Airbnbの予約詳細に記載されています）',
+    checkin: 'チェックイン日', checkout: 'チェックアウト日',
+    guest: '宿泊者', rep: '代表者', comp: '同行者',
+    name: '氏名', address: '住所', occupation: '職業', nationality: '国籍', japan: '日本', other: '日本以外',
+    country: '国名', passportNo: '旅券番号', idType: '身分証の種類',
+    idOpts: ['運転免許証', 'マイナンバーカード（表面のみ）', 'パスポート', 'その他の顔写真付き身分証'],
+    idPhoto: '身分証の写真',
+    idHelpJp: '顔写真と氏名が見える面を撮影してください。マイナンバーカードの裏面（個人番号）は写さないでください。健康保険証は使えません。',
+    idHelpOther: 'パスポートの顔写真のページを撮影してください。',
+    add: '＋ 宿泊者を追加', remove: '削除',
+    consent: '入力内容と身分証の画像は、法律に基づく宿泊者名簿として3年間保管し、それ以外の目的には使用しません。内容に同意します。',
+    submit: '登録する', sending: '送信中です…',
+    err: '送信できませんでした。入力内容を確認して、もう一度お試しください。',
+    required: '未入力の項目があります。すべての項目と、全員分の身分証の写真を入力してください。',
+    dates: 'チェックアウト日は、チェックイン日より後の日付にしてください。',
+    already: '登録済みの方（暗証番号の確認）はこちら',
+    endedT: 'ご宿泊ありがとうございました', endedB: 'チェックアウトの時刻を過ぎたため、暗証番号は表示されません。またのお越しをお待ちしております。',
+    pendingT: 'ご登録ありがとうございます',
+    pendingB: 'ただいま登録内容を確認しています。確認が終わりましたら、Airbnbのメッセージでお知らせします。そのあと、このページをもう一度開くと、入室方法（ドアの暗証番号）が表示されます。',
+    recheck: '確認状況を見る', stillPending: 'まだ確認中です。もうしばらくお待ちください。',
+    okT: '入室方法のご案内', passLabel: 'ドアの暗証番号',
+    valid: (a, b) => `使える期間：${a} 15:00 〜 ${b} 10:00`,
+    lookT: '登録済みの方', leadName: '代表者の氏名（登録したとおりに）', lookBtn: '確認する',
+    notFound: '登録が見つかりませんでした。予約コードと代表者の氏名を確認してください。', back: '名簿の登録に戻る'
+  },
+  en: {
+    title: 'Guest Registration',
+    intro: 'Japanese law (the Private Lodging Business Act) requires us to register every guest. After we check your registration, this page will show you how to enter the house (door passcode).',
+    loading: 'Loading…', net: 'Could not connect. Please check your internet connection and try again.', retry: 'Try again',
+    code: 'Airbnb confirmation code', codeHelp: 'Starts with HM (shown in your Airbnb reservation details)',
+    checkin: 'Check-in date', checkout: 'Check-out date',
+    guest: 'Guest', rep: 'Lead guest', comp: 'Accompanying guest',
+    name: 'Full name', address: 'Home address', occupation: 'Occupation', nationality: 'Nationality', japan: 'Japan', other: 'Other than Japan',
+    country: 'Country', passportNo: 'Passport number', idType: 'Type of ID',
+    idOpts: ["Driver's license", 'My Number Card (front only)', 'Passport', 'Other photo ID'],
+    idPhoto: 'Photo of ID',
+    idHelpJp: 'Photograph the side showing your face and name. Do not photograph the back of a My Number Card. Health insurance cards cannot be used.',
+    idHelpOther: 'Photograph the passport page with your photo.',
+    add: '+ Add guest', remove: 'Remove',
+    consent: 'Your details and ID images will be kept for 3 years as the guest register required by law, and will not be used for any other purpose. I agree.',
+    submit: 'Register', sending: 'Sending…',
+    err: 'Could not send. Please check your entries and try again.',
+    required: 'Some fields are empty. Please fill in every field and add an ID photo for every guest.',
+    dates: 'The check-out date must be after the check-in date.',
+    already: 'Already registered? Check your door passcode here',
+    endedT: 'Thank you for staying with us', endedB: 'The check-out time has passed, so the passcode is no longer shown. We hope to see you again.',
+    pendingT: 'Thank you for registering',
+    pendingB: 'We are now checking your registration. When it is done, we will let you know through Airbnb messages. Then open this page again to see how to enter the house (door passcode).',
+    recheck: 'Check status', stillPending: 'We are still checking. Please wait a little longer.',
+    okT: 'How to enter', passLabel: 'Door passcode',
+    valid: (a, b) => `Valid: ${a} 15:00 to ${b} 10:00 (Japan time)`,
+    lookT: 'Already registered', leadName: 'Lead guest’s full name (as registered)', lookBtn: 'Check',
+    notFound: 'We could not find your registration. Please check the confirmation code and the lead guest’s name.', back: 'Back to registration'
+  },
+  ko: {
+    title: '숙박자 명부 등록',
+    intro: '일본 법률(주택숙박사업법)에 따라 숙박하시는 모든 분의 등록이 필요합니다. 등록 내용을 확인한 후 이 페이지에서 입실 방법(도어 비밀번호)을 안내해 드립니다.',
+    loading: '불러오는 중…', net: '연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.', retry: '다시 시도',
+    code: 'Airbnb 예약 코드', codeHelp: 'HM으로 시작하는 코드입니다 (Airbnb 예약 상세에 표시)',
+    checkin: '체크인 날짜', checkout: '체크아웃 날짜',
+    guest: '숙박자', rep: '대표자', comp: '동행자',
+    name: '성명', address: '주소', occupation: '직업', nationality: '국적', japan: '일본', other: '일본 이외',
+    country: '국가', passportNo: '여권 번호', idType: '신분증 종류',
+    idOpts: ['운전면허증', '마이넘버 카드(앞면만)', '여권', '기타 사진이 있는 신분증'],
+    idPhoto: '신분증 사진',
+    idHelpJp: '얼굴 사진과 성명이 보이는 면을 촬영해 주세요. 마이넘버 카드 뒷면은 촬영하지 마세요. 건강보험증은 사용할 수 없습니다.',
+    idHelpOther: '여권의 사진이 있는 페이지를 촬영해 주세요.',
+    add: '+ 숙박자 추가', remove: '삭제',
+    consent: '입력하신 내용과 신분증 이미지는 법률에 따른 숙박자 명부로 3년간 보관하며, 그 외의 목적으로는 사용하지 않습니다. 이에 동의합니다.',
+    submit: '등록하기', sending: '전송 중…',
+    err: '전송하지 못했습니다. 입력 내용을 확인하고 다시 시도해 주세요.',
+    required: '입력하지 않은 항목이 있습니다. 모든 항목과 전원의 신분증 사진을 입력해 주세요.',
+    dates: '체크아웃 날짜는 체크인 날짜보다 뒤여야 합니다.',
+    already: '이미 등록하신 분(도어 비밀번호 확인)은 여기',
+    endedT: '숙박해 주셔서 감사합니다', endedB: '체크아웃 시간이 지나 비밀번호는 더 이상 표시되지 않습니다. 다시 뵙기를 바랍니다.',
+    pendingT: '등록해 주셔서 감사합니다',
+    pendingB: '지금 등록 내용을 확인하고 있습니다. 확인이 끝나면 Airbnb 메시지로 알려 드리겠습니다. 그 후 이 페이지를 다시 열면 입실 방법(도어 비밀번호)이 표시됩니다.',
+    recheck: '확인 상황 보기', stillPending: '아직 확인 중입니다. 잠시만 기다려 주세요.',
+    okT: '입실 방법 안내', passLabel: '도어 비밀번호',
+    valid: (a, b) => `사용 기간: ${a} 15:00 ~ ${b} 10:00 (일본 시간)`,
+    lookT: '이미 등록하신 분', leadName: '대표자 성명 (등록한 그대로)', lookBtn: '확인하기',
+    notFound: '등록을 찾을 수 없습니다. 예약 코드와 대표자 성명을 확인해 주세요.', back: '명부 등록으로 돌아가기'
+  },
+  zh: {
+    title: '住宿登记',
+    intro: '根据日本法律（《住宅宿泊事业法》），所有入住客人都需要登记。我们确认登记内容后，会在本页面告知入住方式（门锁密码）。',
+    loading: '正在加载…', net: '无法连接。请检查网络后重试。', retry: '重试',
+    code: 'Airbnb 预订确认码', codeHelp: '以 HM 开头（见 Airbnb 预订详情）',
+    checkin: '入住日期', checkout: '退房日期',
+    guest: '住客', rep: '代表人', comp: '同行人',
+    name: '姓名', address: '住址', occupation: '职业', nationality: '国籍', japan: '日本', other: '日本以外',
+    country: '国家', passportNo: '护照号码', idType: '证件类型',
+    idOpts: ['驾驶证', '个人编号卡（仅正面）', '护照', '其他带照片的证件'],
+    idPhoto: '证件照片',
+    idHelpJp: '请拍摄有照片和姓名的一面。请勿拍摄个人编号卡的背面。不能使用健康保险证。',
+    idHelpOther: '请拍摄护照的照片页。',
+    add: '+ 添加住客', remove: '删除',
+    consent: '您填写的信息和证件图片将作为法律规定的住宿登记保存3年，不会用于其他目的。我同意。',
+    submit: '提交登记', sending: '正在提交…',
+    err: '提交失败。请检查填写内容后重试。',
+    required: '有未填写的项目。请填写所有项目，并上传每位住客的证件照片。',
+    dates: '退房日期必须晚于入住日期。',
+    already: '已登记的客人（查看门锁密码）请点这里',
+    endedT: '感谢您的入住', endedB: '已过退房时间，密码不再显示。期待您再次光临。',
+    pendingT: '感谢您的登记',
+    pendingB: '我们正在确认您的登记内容。确认完成后，会通过 Airbnb 消息通知您。之后再次打开本页面，即可看到入住方式（门锁密码）。',
+    recheck: '查看确认状态', stillPending: '仍在确认中，请稍候。',
+    okT: '入住方式', passLabel: '门锁密码',
+    valid: (a, b) => `有效期：${a} 15:00 至 ${b} 10:00（日本时间）`,
+    lookT: '已登记的客人', leadName: '代表人姓名（与登记时相同）', lookBtn: '确认',
+    notFound: '没有找到您的登记。请检查预订确认码和代表人姓名。', back: '返回登记'
+  }
+};
+const NAMES = [['ja', '日本語'], ['en', 'English'], ['ko', '한국어'], ['zh', '中文']];
+const KEY = 'meibo_token';
+// 送り先（しるべさんのGAS）。入力内容はここへ直接送り、このページの置き場所には保存しない
+const API = 'https://script.google.com/macros/s/AKfycbyx-ooig3UHjQCbGnij7gmJ-V-ioXVeieH7Uk4GBBqRiYfLfX-PDbF3hea8tVB06MZZRQ/exec';
+let L = (navigator.language || 'en').slice(0, 2);
+if (!T[L]) L = 'en';
+const $ = id => document.getElementById(id);
+const box = $('guests');
+let uid = 0;
+let last = null;
+let retry = () => {};
+
+/** GASに送って結果を受け取る。Googleのログイン情報は送らない（複数アカウントのエラーを避けるため） */
+async function api(action, data) {
+  const res = await fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify({ action, data }) });
+  const j = await res.json();
+  if (!j.ok) throw new Error('api');
+  return j.result;
+}
+
+const store = {
+  get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } },
+  set(v) { try { localStorage.setItem(KEY, v); } catch (e) { } }
+};
+
+function show(id) {
+  ['loading', 'fail', 'f', 'pending', 'okv', 'ended', 'look'].forEach(x => { $(x).hidden = x !== id; });
+  scrollTo(0, 0);
+}
+
+function compress(file) {
+  return new Promise((ok, ng) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = ng;
+    img.src = url;
+  });
+}
+
+function applyLang() {
+  const t = T[L];
+  document.documentElement.lang = L;
+  $('langs').innerHTML = NAMES.map(([k, n]) => `<button type="button" data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t]; });
+  document.querySelectorAll('.g').forEach((g, i) => {
+    g.querySelector('.gt').textContent = `${t.guest} ${i + 1} · ${i ? t.comp : t.rep}`;
+    g.querySelector('.rm').hidden = i === 0;
+    const sel = g.querySelector('[name=idType]');
+    const v = sel.selectedIndex;
+    sel.innerHTML = t.idOpts.map((o, j) => `<option value="${j}">${o}</option>`).join('');
+    sel.selectedIndex = Math.max(0, v);
+    const jp = g.querySelector('input[value=jp]').checked;
+    g.querySelector('.hint').textContent = jp ? t.idHelpJp : t.idHelpOther;
+  });
+  if (last && last.state === 'ok') renderOk(last);
+}
+
+function renderOk(s) {
+  $('pass').textContent = s.pass;
+  $('valid').textContent = T[L].valid(s.checkin, s.checkout);
+  // 案内文は文字として表示し、https のURLだけリンクにする（名前などはエスケープ済み）
+  const safe = String(s.guide || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('guide').innerHTML = safe.replace(/https:\/\/[^\s）)]+/g, u =>
+    `<a href="${u}" target="_blank" rel="noopener">${/google\.com\/maps/.test(u) ? 'Google Maps' : u}</a>`);
+}
+
+function addGuest() {
+  const g = $('tpl').content.firstElementChild.cloneNode(true);
+  const n = 'nat' + (uid++);
+  g.querySelectorAll('input[type=radio]').forEach(r => { r.name = n; });
+  g.addEventListener('change', async ev => {
+    const t = ev.target;
+    if (t.type === 'radio') {
+      const jp = t.value === 'jp';
+      g.querySelector('.jp').hidden = !jp;
+      g.querySelector('.ot').hidden = jp;
+      applyLang();
+    }
+    if (t.name === 'photo' && t.files[0]) {
+      const p = g.querySelector('.prev');
+      try {
+        g._img = await compress(t.files[0]);
+        p.src = g._img;
+        p.hidden = false;
+      } catch (e) {
+        g._img = '';
+        p.hidden = true;
+      }
+    }
+  });
+  g.querySelector('.rm').addEventListener('click', () => { g.remove(); applyLang(); });
+  box.appendChild(g);
+  applyLang();
+}
+
+/** 確認状況を問い合わせて、画面を切りかえる */
+function check(q, onNone, msgEl) {
+  q.lang = L;
+  api('status', q).then(s => {
+    last = s;
+    if (s.token) store.set(s.token);
+    if (s.state === 'ok') { renderOk(s); show('okv'); }
+    else if (s.state === 'ended') show('ended');
+    else if (s.state === 'pending') { show('pending'); if (msgEl) msgEl.textContent = T[L].stillPending; }
+    else onNone();
+  }).catch(() => {
+    retry = () => check(q, onNone, msgEl);
+    show('fail');
+  });
+}
+
+$('langs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-l]');
+  if (b) {
+    L = b.dataset.l;
+    applyLang();
+    if (last && last.state === 'ok') check({ token: store.get() }, () => {});
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) show(b.dataset.go);
+});
+$('retry').addEventListener('click', () => { show('loading'); retry(); });
+$('add').addEventListener('click', addGuest);
+$('recheck').addEventListener('click', () => {
+  $('msg2').textContent = '';
+  check({ token: store.get() }, () => show('look'), $('msg2'));
+});
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = T[L];
+  const msg = $('msg');
+  msg.textContent = '';
+  const d = {
+    code: $('code').value.trim().toUpperCase(),
+    checkin: $('checkin').value,
+    checkout: $('checkout').value,
+    lang: L,
+    guests: []
+  };
+  let ok = !!(d.code && d.checkin && d.checkout && $('agree').checked);
+  document.querySelectorAll('.g').forEach(g => {
+    const v = n => (g.querySelector(`[name=${n}]`).value || '').trim();
+    const jp = g.querySelector('input[value=jp]').checked;
+    const x = {
+      name: v('name'), address: v('address'), occupation: v('occupation'),
+      nationality: jp ? '日本' : v('country'),
+      passportNo: jp ? '' : v('passportNo'),
+      idType: jp ? T.ja.idOpts[g.querySelector('[name=idType]').selectedIndex] : 'パスポート',
+      image: g._img || ''
+    };
+    if (!x.name || !x.address || !x.occupation || !x.nationality || !x.image || (!jp && !x.passportNo)) ok = false;
+    d.guests.push(x);
+  });
+  if (!ok) { msg.textContent = t.required; return; }
+  if (d.checkin >= d.checkout) { msg.textContent = t.dates; return; }
+  const b = $('send');
+  b.disabled = true;
+  b.textContent = t.sending;
+  api('submit', d)
+    .then(r => { if (r.token) store.set(r.token); last = { state: 'pending' }; show('pending'); })
+    .catch(() => { msg.textContent = T[L].err; })
+    .finally(() => { b.disabled = false; b.textContent = T[L].submit; });
+});
+
+$('look').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = $('msg3');
+  m.textContent = '';
+  const code = $('lcode').value.trim();
+  const name = $('lname').value.trim();
+  if (!code || !name) { m.textContent = T[L].notFound; return; }
+  check({ code, name }, () => { show('look'); m.textContent = T[L].notFound; });
+});
+
+addGuest();
+// ゲスト専用リンク（#v=…）で開いたときは、それを優先する。# の後ろは置き場所のサーバーには送られない
+function start() {
+  const v = new URLSearchParams(location.hash.slice(1)).get('v') || '';
+  if (v) store.set(v);
+  const tok = v || store.get();
+  if (tok) check({ token: tok }, () => show('f'));
+  else show('f');
+}
+addEventListener('hashchange', start);
+start();
+}
+</script>
+</body>
+</html>
